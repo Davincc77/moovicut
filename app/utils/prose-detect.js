@@ -9,6 +9,8 @@ import { aircraftPlace, enteredPlace, finishCarriedPlace, inspectedPlace, isNonP
 
 const STOP = new Set(['the', 'a', 'an', 'he', 'she', 'they', 'it', 'his', 'her', 'their', 'then', 'when', 'after', 'before', 'later', 'next', 'once', 'this', 'that', 'there', 'here', 'un', 'une', 'le', 'la', 'les', 'il', 'elle', 'ils', 'elles', 'lui', 'leur', 'puis', 'quand', 'apres', 'avant', 'dans', 'sur', 'sous', 'avec', 'pour', 'par', 'chez', 'au', 'aux', 'du', 'des', 'en', 'et', 'mais', 'ou', 'ce', 'cette', 'ces', 'son', 'sa', 'ses', 'mon', 'ma', 'mes', 'je', 'tu', 'nous', 'vous', 'on', 'plus', 'tout', 'toute', 'tous', 'morning', 'evening', 'night', 'day', 'matin', 'soir', 'nuit', 'jour', 'aube', 'tard', 'lendemain', 'and', 'with', 'from', 'into', 'over', 'while', 'its', 'our', 'your'])
 
+const NEGATION = new Set(['not', 'no', 'pas', 'non', 'ne', 'ni', 'nem', 'noch', 'nicht', 'kein', 'keine', 'nonetheless'])
+
 const PLACES = [
   { keys: ['cafe', 'café'], fr: 'Café', en: 'Cafe', frDesc: 'un café', enDesc: 'a cafe' },
   { keys: ['foret', 'forêt', 'forest', 'bois'], fr: 'Forêt', en: 'Forest', frDesc: 'une forêt', enDesc: 'a forest' },
@@ -355,7 +357,7 @@ const CARRIED_ITEM = /\b(?:cord|chain|strap|string|ribbon|neck|wrist|belt|should
 
 function isNameNoise(token, language) {
   const key = foldName(token)
-  return !key || key.length < 2 || STOP.has(key) || TIME_BLOCK.has(key) || CALENDAR_WORD.has(key) || NOT_A_PERSON.has(key) || STREET_WORD.has(key) || PLACE_KEYS.has(key) || NOT_A_PLACE.has(key) || /^(?:dr|mr|mrs|ms|prof|sr|sra|dra|st|x-ray|xray)$/i.test(key) || isFunctionWord(token, language) || isNumberWord(token, language) || isNeverPlace(token) || isVenueType(token, language) || (/-/.test(String(token)) && GARMENT_WORD.test(token))
+  return !key || key.length < 2 || NEGATION.has(key) || STOP.has(key) || TIME_BLOCK.has(key) || CALENDAR_WORD.has(key) || NOT_A_PERSON.has(key) || STREET_WORD.has(key) || PLACE_KEYS.has(key) || NOT_A_PLACE.has(key) || /^(?:dr|mr|mrs|ms|prof|sr|sra|dra|st|x-ray|xray)$/i.test(key) || isFunctionWord(token, language) || isNumberWord(token, language) || isNeverPlace(token) || isVenueType(token, language) || (/-/.test(String(token)) && GARMENT_WORD.test(token))
 }
 
 function properNames(text, language) {
