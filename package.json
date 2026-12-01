@@ -36,5 +36,9 @@
     "@rolldown/binding-darwin-arm64": "1.2.19",
     "@rolldown/binding-linux-x64-gnu": "1.2.19",
     "lightningcss-linux-x64-gnu": "1.33.0"
+  },
+  "overrides": {
+    "readdir-glob": "4.0.0",
+    "minimatch": "^11.0.1"
   }
 }
