@@ -1,13 +1,15 @@
 {
-  "contract": "Join the list: the client only refuses what the server could never accept (nothing to read). Email FORMAT stays judged by the server, single judge.",
-  "message": { "email_missing": "Enter your email first." },
+  "contract": "Author request: the client only refuses what the server could never accept (nothing to read). Email and message FORMAT stay judged by the server, single judge.",
+  "message": { "email_missing": "Enter your email first.", "message_missing": "Please say a few words about your project." },
   "cases": [
-    { "name": "empty", "email": "", "gate": { "ok": false, "key": "email_missing" } },
-    { "name": "spaces", "email": "   ", "gate": { "ok": false, "key": "email_missing" } },
-    { "name": "tab and newline", "email": "\t\n", "gate": { "ok": false, "key": "email_missing" } },
-    { "name": "non-breaking space", "email": "\u00a0", "gate": { "ok": false, "key": "email_missing" } },
-    { "name": "valid shape", "email": "a@b.co", "gate": { "ok": true } },
-    { "name": "no at sign goes to the server", "email": "not-an-email", "gate": { "ok": true } },
-    { "name": "padded valid", "email": "  a@b.co  ", "gate": { "ok": true } }
+    { "name": "empty email, empty message", "email": "", "message": "", "gate": { "ok": false, "key": "email_missing" } },
+    { "name": "spaces email", "email": "   ", "message": "hello", "gate": { "ok": false, "key": "email_missing" } },
+    { "name": "tab and newline email", "email": "\t\n", "message": "hello", "gate": { "ok": false, "key": "email_missing" } },
+    { "name": "non-breaking space email", "email": "\u00a0", "message": "hello", "gate": { "ok": false, "key": "email_missing" } },
+    { "name": "valid email, empty message", "email": "a@b.co", "message": "", "gate": { "ok": false, "key": "message_missing" } },
+    { "name": "valid email, spaces message", "email": "a@b.co", "message": "   ", "gate": { "ok": false, "key": "message_missing" } },
+    { "name": "valid shape", "email": "a@b.co", "message": "hello", "gate": { "ok": true } },
+    { "name": "no at sign goes to the server", "email": "not-an-email", "message": "hello", "gate": { "ok": true } },
+    { "name": "padded valid", "email": "  a@b.co  ", "message": "hello", "gate": { "ok": true } }
   ]
 }

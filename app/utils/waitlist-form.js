@@ -4,3 +4,9 @@
 export function emailGate(value) {
   return String(value ?? '').trim() ? { ok: true } : { ok: false, key: 'email_missing' }
 }
+
+export function requestGate(email, message) {
+  if (!String(email ?? '').trim()) return { ok: false, key: 'email_missing' }
+  if (!String(message ?? '').trim()) return { ok: false, key: 'message_missing' }
+  return { ok: true }
+}

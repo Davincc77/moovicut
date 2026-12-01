@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { socialPreviewSeo } from '~/utils/social-preview.js'
-import { emailGate } from '~/utils/waitlist-form.js'
+import { requestGate } from '~/utils/waitlist-form.js'
 
 const runtimeConfig = useRuntimeConfig()
 const socialPreview = socialPreviewSeo(runtimeConfig.public.productionOrigin || runtimeConfig.public.appUrl, runtimeConfig.app.baseURL)
@@ -19,26 +19,28 @@ useSeoMeta({
 
 const email = ref('')
 const emailInput = ref(null)
+const message = ref('')
+const messageInput = ref(null)
 const website = ref('') // honeypot: humans never see or fill this
 const status = ref('idle') // idle | sending | listed | duplicate | error
 const errorMessage = ref('')
 
 async function joinList() {
-  const gate = emailGate(email.value)
+  const gate = requestGate(email.value, message.value)
   if (!gate.ok) {
     // a button that does nothing reads as broken: say what is missing and put the cursor back
     status.value = 'error'
-    errorMessage.value = t('Enter your email first.')
-    emailInput.value?.focus()
+    errorMessage.value = gate.key === 'email_missing' ? t('Enter your email first.') : t('Please say a few words about your project.')
+    ;(gate.key === 'email_missing' ? emailInput : messageInput).value?.focus()
     return
   }
   status.value = 'sending'
   errorMessage.value = ''
   try {
-    const response = await fetch('/api/long/waitlist', {
+    const response = await fetch('/api/requests', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: email.value, website: website.value })
+      body: JSON.stringify({ email: email.value, message: message.value, website: website.value })
     })
     const data = await response.json().catch(() => ({}))
     if (response.ok && data.ok) {
@@ -47,8 +49,8 @@ async function joinList() {
       status.value = 'error'
       errorMessage.value = data.error === 'rate_limited'
         ? t('Too many requests from this address — try again in a minute.')
-        : data.error === 'waitlist_full'
-          ? t('The early-access list is full for now — we will open more seats soon.')
+        : data.error === 'missing_message'
+          ? t('Please say a few words about your project.')
           : t('That email does not look right.')
     }
   } catch {
@@ -88,18 +90,20 @@ async function joinList() {
         </section>
 
         <section class="legal-section" aria-live="polite">
-          <h2>{{ $t('Early access') }}</h2>
-          <p>{{ $t('The desktop app is finished internally and ships first to early-access writers. Join the list and we will write when a build is yours.') }}</p>
+          <h2>{{ $t('Tell us about your project') }}</h2>
+          <p>{{ $t('The desktop app is finished internally and ships first to early-access writers. Tell us what you are writing and what you need, and we will answer and send the build when one is yours.') }}</p>
           <form class="long-signup" novalidate @submit.prevent="joinList">
-            <label class="story-paste-label" for="long-email">{{ $t('Email for early access') }}</label>
+            <label class="story-paste-label" for="long-email">{{ $t('Email') }}</label>
             <input id="long-email" ref="emailInput" v-model="email" type="email" maxlength="254" :placeholder="$t('you@example.com')" autocomplete="email" required>
+            <label class="story-paste-label" for="long-message">{{ $t('What are you writing?') }}</label>
+            <textarea id="long-message" ref="messageInput" v-model="message" rows="4" maxlength="4000" :placeholder="$t('Your project — format, length, what you need from Moovicut Long.')"></textarea>
             <input class="long-hp" tabindex="-1" aria-hidden="true" v-model="website" autocomplete="off">
-            <button class="button button-primary" type="submit" :disabled="status === 'sending'">{{ status === 'sending' ? $t('Saving…') : $t('Join the list') }}</button>
+            <button class="button button-primary" type="submit" :disabled="status === 'sending'">{{ status === 'sending' ? $t('Saving…') : $t('Send request') }}</button>
           </form>
-          <p v-if="status === 'listed'" class="long-ok">{{ $t('You are on the list.') }}</p>
-          <p v-else-if="status === 'duplicate'" class="long-ok">{{ $t('You were already on the list.') }}</p>
+          <p v-if="status === 'listed'" class="long-ok">{{ $t('Your request is in — we will write back.') }}</p>
+          <p v-else-if="status === 'duplicate'" class="long-ok">{{ $t('You are already in touch with us.') }}</p>
           <p v-else-if="status === 'error'" class="story-error" role="alert">{{ errorMessage }}</p>
-          <p class="long-note">{{ $t('Your email is stored on our host and used only for Moovicut Long news — one-click “unsubscribe” in any message.') }}</p>
+          <p class="long-note">{{ $t('Your email and request go only to us, to answer you — nothing is public.') }}</p>
         </section>
 
         <section class="legal-section">
@@ -120,6 +124,7 @@ async function joinList() {
 .long-signup { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-top: .7rem; }
 .long-signup label { width: 100%; margin-bottom: 0; font-size: .9rem; }
 #long-email { flex: 1 1 16rem; font: inherit; padding: .7rem; border-radius: .6rem; border: 1px solid var(--border); background: transparent; color: inherit; }
+#long-message { flex: 1 1 100%; font: inherit; padding: .7rem; border-radius: .6rem; border: 1px solid var(--border); background: transparent; color: inherit; resize: vertical; min-height: 5.5rem; }
 .long-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .long-ok { color: var(--text-secondary); }
 .story-error { color: var(--accent-hover); }
