@@ -3,8 +3,9 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRateLimiter, handleAgentHttp, isAgentPath, isLimitedPath, publicOrigin, clientAddress, readLimitedBody } from './agent-api.mjs'
-import { createCounterShutdown, createVisitStore, visitCounterPath } from './visits.mjs'
+import { createCounterShutdown, createVisitStore, visitCounterPath, tokensMatch } from './visits.mjs'
 import { createWaitlistStore } from './waitlist.mjs'
+import { createRequestStore, requestStorePath } from './request-store.mjs'
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -160,7 +161,7 @@ function cacheControl(file, root) {
   return 'public, max-age=3600'
 }
 
-export function createProdServer({ staticRoot, logger = () => {}, limiter = createRateLimiter(), visits = createVisitStore({}), waitlist = createWaitlistStore({}) } = {}) {
+export function createProdServer({ staticRoot, logger = () => {}, limiter = createRateLimiter(), visits = createVisitStore({}), waitlist = createWaitlistStore({}), requests = createRequestStore({}), adminToken = '' } = {}) {
   const root = resolve(staticRoot)
   return createServer(async (request, response) => {
     let url
@@ -206,6 +207,44 @@ export function createProdServer({ staticRoot, logger = () => {}, limiter = crea
       } else {
         send(response, result.status, jsonHeaders, JSON.stringify({ error: result.status === 429 ? 'rate_limited' : result.status === 507 ? 'waitlist_full' : 'invalid_email' }), request.method)
       }
+      return
+    }
+    if (pathname === '/api/requests') {
+      const jsonHeaders = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY }
+      if (request.method !== 'POST') {
+        send(response, 405, jsonHeaders, JSON.stringify({ error: 'method_not_allowed' }), request.method)
+        return
+      }
+      let text = ''
+      try { text = await readLimitedBody(request, 4096) || '' } catch {
+        send(response, 413, jsonHeaders, JSON.stringify({ error: 'too_large' }), request.method)
+        return
+      }
+      const parsed = requests.parseBody(text)
+      if (parsed.status) {
+        send(response, parsed.status, jsonHeaders, JSON.stringify({ error: parsed.status === 413 ? 'too_large' : 'invalid_json' }), request.method)
+        return
+      }
+      const result = await requests.add({ email: parsed.email, message: parsed.message, website: parsed.website })
+      if (result.ok) {
+        send(response, 200, jsonHeaders, JSON.stringify({ ok: true, id: result.id }), request.method)
+      } else {
+        send(response, result.status, jsonHeaders, JSON.stringify({ error: result.status === 429 ? 'rate_limited' : result.status === 507 ? 'request_log_full' : result.reason === 'missing_message' ? 'missing_message' : 'invalid_email' }), request.method)
+      }
+      return
+    }
+    if (pathname === '/api/admin/requests') {
+      const jsonHeaders = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        send(response, 405, { 'content-type': 'text/plain; charset=utf-8', allow: 'GET, HEAD', 'cache-control': 'no-store', ...SECURITY }, 'Method not allowed', request.method)
+        return
+      }
+      const auth = String(request.headers['x-admin-token'] || '')
+      if (!tokensMatch(auth, adminToken)) {
+        send(response, 401, jsonHeaders, JSON.stringify({ error: 'unauthorized' }), request.method)
+        return
+      }
+      send(response, 200, jsonHeaders, JSON.stringify({ total: requests.total(), persistent: requests.persistent() }), request.method)
       return
     }
     if (pathname === '/api/visits') {
@@ -281,7 +320,9 @@ if (isMain) {
   const counterFile = visitCounterPath()
   const visits = createVisitStore({ filePath: counterFile })
   const waitlist = createWaitlistStore({ filePath: process.env.LONG_WAITLIST_FILE || '/data/long-waitlist.json' })
-  const server = createProdServer({ staticRoot, visits, waitlist })
+  const requests = createRequestStore({ filePath: requestStorePath() })
+  const adminToken = process.env.REQUEST_ADMIN_TOKEN || ''
+  const server = createProdServer({ staticRoot, visits, waitlist, requests, adminToken })
   const shutdown = createCounterShutdown(visits, { close: callback => server.close(callback) })
   process.once('SIGTERM', shutdown)
   process.once('SIGINT', shutdown)

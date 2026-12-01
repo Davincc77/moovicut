@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createProdServer, legacyRedirectTarget } from '../server/prod-server.mjs'
 import { createVisitServer } from '../server/index.mjs'
+import { createRequestStore } from '../server/request-store.mjs'
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -119,6 +120,53 @@ test('npm start applies the same legacy redirects as production', async () => {
     assert.equal(oldDesktop.headers.get('location'), '/studio')
   } finally {
     server.close()
+  }
+})
+
+test('author requests: POST writes, admin GET is token-gated', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'moovicut-req-'))
+  mkdirSync(join(directory, '_nuxt'))
+  writeFileSync(join(directory, 'index.html'), '<!doctype html><title>Home</title>')
+  const file = join(directory, 'author-requests.jsonl')
+  const requests = createRequestStore({ filePath: file })
+  const server = createProdServer({ staticRoot: directory, requests, adminToken: 'secret-token' })
+  const base = await listen(server)
+  try {
+    // POST without a message must be rejected.
+    const bad = await fetch(`${base}/api/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.co' })
+    })
+    assert.equal(bad.status, 400)
+    assert.equal((await bad.json()).error, 'missing_message')
+
+    // Valid request is stored.
+    const good = await fetch(`${base}/api/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'Author@Example.com', message: 'Add sticker rendering' })
+    })
+    assert.equal(good.status, 200)
+    const ok = await good.json()
+    assert.equal(ok.ok, true)
+    assert.ok(ok.id)
+    const lines = readFileSync(file, 'utf8').trim().split('\n')
+    assert.equal(lines.length, 1)
+    assert.equal(JSON.parse(lines[0]).email, 'author@example.com')
+
+    // Admin GET without token -> 401.
+    const noToken = await fetch(`${base}/api/admin/requests`)
+    assert.equal(noToken.status, 401)
+
+    // Admin GET with token -> counts.
+    const withToken = await fetch(`${base}/api/admin/requests`, { headers: { 'x-admin-token': 'secret-token' } })
+    assert.equal(withToken.status, 200)
+    const counts = await withToken.json()
+    assert.equal(counts.total, 1)
+  } finally {
+    server.close()
+    rmSync(directory, { recursive: true, force: true })
   }
 })
 
