@@ -244,7 +244,7 @@ export function createProdServer({ staticRoot, logger = () => {}, limiter = crea
         send(response, 401, jsonHeaders, JSON.stringify({ error: 'unauthorized' }), request.method)
         return
       }
-      send(response, 200, jsonHeaders, JSON.stringify({ total: requests.total(), persistent: requests.persistent() }), request.method)
+      send(response, 200, jsonHeaders, JSON.stringify({ total: requests.total(), persistent: requests.persistent(), requests: requests.list() }), request.method)
       return
     }
     if (pathname === '/api/visits') {

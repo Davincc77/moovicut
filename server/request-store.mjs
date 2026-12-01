@@ -47,9 +47,23 @@ export function createRequestStore({
     } catch { persistent = false }
   }
 
+  function list() {
+    if (!persistent) return []
+    try {
+      return readFileSync(filePath, 'utf8')
+        .split('\n')
+        .filter(line => line.trim())
+        .map(line => {
+          try { return JSON.parse(line) } catch { return null }
+        })
+        .filter(Boolean)
+    } catch { return [] }
+  }
+
   return {
     persistent: () => persistent,
     total: () => count,
+    list,
     parseBody(text) {
       if (typeof text !== 'string') return { status: 400 }
       if (text.length > MAX_BODY) return { status: 413 }

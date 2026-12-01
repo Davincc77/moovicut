@@ -159,11 +159,14 @@ test('author requests: POST writes, admin GET is token-gated', async () => {
     const noToken = await fetch(`${base}/api/admin/requests`)
     assert.equal(noToken.status, 401)
 
-    // Admin GET with token -> counts.
+    // Admin GET with token -> counts + records.
     const withToken = await fetch(`${base}/api/admin/requests`, { headers: { 'x-admin-token': 'secret-token' } })
     assert.equal(withToken.status, 200)
     const counts = await withToken.json()
     assert.equal(counts.total, 1)
+    assert.equal(counts.requests.length, 1)
+    assert.equal(counts.requests[0].email, 'author@example.com')
+    assert.equal(counts.requests[0].message, 'Add sticker rendering')
   } finally {
     server.close()
     rmSync(directory, { recursive: true, force: true })
